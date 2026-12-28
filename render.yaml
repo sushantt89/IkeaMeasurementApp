@@ -18,5 +18,7 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
-      - key: ALLOW_SIGNUP
-        value: "false"
+      - key: ADMIN_EMAIL        # first admin, created on the first start when the database is empty
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

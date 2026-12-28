@@ -2,14 +2,15 @@
   "name": "room-measure",
   "version": "1.0.0",
   "private": true,
-  "description": "Room Measure: measure rooms on site — plan view, per-wall drawings, photos, PDF/CSV reports. Own login and storage.",
+  "description": "Room Measure: measure rooms on site \u2014 plan view, per-wall drawings, photos, PDF/CSV reports. Own login and storage.",
   "type": "module",
   "main": "server/index.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env server/index.js",
     "dev": "node --watch --env-file-if-exists=.env server/index.js",
     "reset-password": "node --env-file-if-exists=.env scripts/reset-password.js",
-    "copy-from-tracker": "node --env-file-if-exists=.env scripts/copy-from-tracker.js"
+    "copy-from-tracker": "node --env-file-if-exists=.env scripts/copy-from-tracker.js",
+    "create-admin": "node --env-file-if-exists=.env scripts/create-admin.js"
   },
   "engines": {
     "node": ">=20.12"

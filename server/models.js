@@ -3,13 +3,17 @@ import mongoose from 'mongoose';
 const { Schema, model } = mongoose;
 const opts = { timestamps: true };
 
-/** A person who can sign in. Passwords are stored only as a bcrypt hash. */
+/** A person who can sign in. Accounts are made by an admin. Passwords are stored only as a bcrypt hash. */
 const userSchema = new Schema(
   {
     name: { type: String, trim: true, maxlength: 120, default: '' },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 200 },
     passwordHash: { type: String, required: true, select: false },
-    /** Bumped to sign out every device (e.g. after a password reset). */
+    role: { type: String, enum: ['admin', 'user'], default: 'user' },
+    /** Turned-off accounts can't sign in; their rooms are kept. */
+    active: { type: Boolean, default: true },
+    lastLoginAt: Date,
+    /** Bumped to sign out every device (password change, "sign out everywhere", turning the account off). */
     tokenVersion: { type: Number, default: 0 },
   },
   opts,

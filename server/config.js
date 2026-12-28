@@ -7,8 +7,6 @@ export const env = {
   MONGODB_URI: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/room-measure',
   JWT_SECRET: process.env.JWT_SECRET || '',
   JWT_EXPIRES_DAYS: Number(process.env.JWT_EXPIRES_DAYS || 60),
-  /** New accounts can always be made while there are none (your first account). After that only if this is true. */
-  ALLOW_SIGNUP: bool(process.env.ALLOW_SIGNUP, false),
   MAX_UPLOAD_MB: Number(process.env.MAX_UPLOAD_MB || 40),
   /** Only for running the production build on plain http (e.g. on your own computer). */
   COOKIE_SECURE: process.env.COOKIE_SECURE,

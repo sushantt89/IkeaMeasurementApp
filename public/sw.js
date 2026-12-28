@@ -1,7 +1,7 @@
 /* Room Measure service worker: lets the app open without signal (your rooms are kept on the device and sync when back online).
    Data from /api is never cached here. */
-const CACHE = 'rm-shell-v1';
-const SHELL = ['/login', '/login.js', '/app.js', '/pwa.js', '/vendor/jspdf.umd.min.js', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png'];
+const CACHE = 'rm-shell-v2';
+const SHELL = ['/login', '/login.js', '/theme.css', '/fonts/archivo.woff2', '/app.js', '/pwa.js', '/vendor/jspdf.umd.min.js', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => undefined).then(() => self.skipWaiting()));

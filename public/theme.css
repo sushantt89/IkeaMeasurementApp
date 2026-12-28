@@ -1,0 +1,137 @@
+/* Room Measure design system — "drafting table":
+   drafting-film paper with a faint graph grid, drafting-navy ink, and one signature element:
+   a tape-measure strip in measuring-tape yellow. Archivo throughout (condensed cut for titles). */
+
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url('/fonts/archivo.woff2') format('woff2-variations'), url('/fonts/archivo.woff2') format('woff2');
+}
+
+:root {
+  --paper: #eef1ee;        /* drafting film */
+  --sheet: #ffffff;        /* a drawing sheet */
+  --ink: #15233f;          /* drafting navy */
+  --ink-2: #2c3d63;
+  --graphite: #5b6677;     /* secondary text */
+  --rule: #d9dfe1;         /* hairlines */
+  --rule-2: #c3cbd0;
+  --tape: #f5b81c;         /* measuring-tape yellow */
+  --tape-soft: #fdf1cc;
+  --red: #b3261e;
+  --red-soft: #fbe9e7;
+  --green: #1d7a4c;
+  --green-soft: #e3f3ea;
+  --focus: #2b62d9;
+
+  --font: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --r-sheet: 16px;
+  --r-ctl: 10px;
+  --shadow-sheet: 0 1px 0 rgba(21, 35, 63, .05), 0 12px 28px -18px rgba(21, 35, 63, .35);
+  --shadow-pop: 0 24px 60px -20px rgba(21, 35, 63, .45);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 15px/1.5 var(--font);
+  font-variant-numeric: tabular-nums;
+  background-color: var(--paper);
+  /* graph paper: fine 8px grid, stronger 40px grid */
+  background-image:
+    linear-gradient(rgba(21, 35, 63, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(21, 35, 63, .055) 1px, transparent 1px),
+    linear-gradient(rgba(21, 35, 63, .025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(21, 35, 63, .025) 1px, transparent 1px);
+  background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px;
+  background-attachment: fixed;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--ink); }
+:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+/* the tape measure: yellow strip with minor ticks every 8px and major ticks every 40px */
+.tape {
+  height: 12px;
+  background-color: var(--tape);
+  background-image:
+    linear-gradient(90deg, var(--ink) 1.5px, transparent 1.5px),
+    linear-gradient(90deg, var(--ink) 1px, transparent 1px);
+  background-size: 40px 100%, 8px 45%;
+  background-repeat: repeat-x;
+  background-position: 0 0, 0 0;
+  box-shadow: inset 0 -1px 0 rgba(21, 35, 63, .25);
+}
+
+/* top bar */
+.topbar {
+  position: sticky; top: 0; z-index: 30;
+  background: var(--ink); color: #fff;
+}
+.topbar-in {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  max-width: 1440px; margin: 0 auto; padding: 10px 16px;
+}
+.wordmark {
+  display: flex; align-items: center; gap: 9px; text-decoration: none; color: #fff;
+  font-weight: 750; font-stretch: 78%; font-size: 21px; letter-spacing: .005em; white-space: nowrap;
+}
+.wordmark svg { width: 26px; height: 26px; flex: none; }
+
+/* controls */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--rule-2); background: var(--sheet); color: var(--ink);
+  border-radius: var(--r-ctl); padding: 8px 13px; min-height: 38px;
+  font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; text-decoration: none;
+  transition: background-color .12s, border-color .12s, transform .06s;
+}
+.btn:hover { border-color: var(--ink-2); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: default; transform: none; }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+.btn.primary:hover { background: var(--ink-2); border-color: var(--ink-2); }
+.btn.tape-btn { background: var(--tape); border-color: #d9a10f; color: var(--ink); }
+.btn.tape-btn:hover { background: #ffc72e; }
+.btn.danger { color: var(--red); }
+.btn.danger:hover { border-color: var(--red); }
+.btn.sm { padding: 5px 10px; min-height: 32px; font-size: 13px; }
+.btn.ghost { background: transparent; border-color: transparent; }
+.btn.ghost:hover { background: rgba(21, 35, 63, .06); border-color: transparent; }
+.topbar .btn { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .2); color: #fff; }
+.topbar .btn:hover { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .35); }
+
+input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], input[type=tel], input:not([type]), select, textarea {
+  border: 1px solid var(--rule-2); border-radius: var(--r-ctl); background: var(--sheet);
+  padding: 9px 11px; min-height: 40px; min-width: 0; color: var(--ink);
+  transition: border-color .12s, box-shadow .12s;
+}
+input:hover, select:hover, textarea:hover { border-color: var(--graphite); }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(245, 184, 28, .45); }
+select {
+  appearance: none; -webkit-appearance: none; padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2315233f' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 11px center; background-size: 11px 8px;
+}
+
+/* sheets */
+.sheet { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-sheet); box-shadow: var(--shadow-sheet); }
+
+/* dialogs and toasts */
+.toast {
+  position: fixed; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translate(-50%, 8px);
+  background: var(--ink); color: #fff; padding: 11px 16px; border-radius: 12px; font-size: 14px; font-weight: 500;
+  border-left: 4px solid var(--tape); box-shadow: var(--shadow-pop);
+  opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; z-index: 80; max-width: min(92vw, 520px);
+}
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

@@ -1,47 +1,33 @@
 'use strict';
 (() => {
   const $ = (s) => document.querySelector(s);
-  let mode = 'login', signupOpen = false;
-
-  const show = () => {
-    const reg = mode === 'register';
-    $('#nameRow').hidden = !reg;
-    $('#sub').textContent = reg ? 'Create your account' : 'Sign in to your measurements';
-    $('#go').textContent = reg ? 'Create account' : 'Sign in';
-    $('#password').autocomplete = reg ? 'new-password' : 'current-password';
-    $('#switchRow').hidden = !signupOpen;
-    $('#switchText').textContent = reg ? 'Already have an account?' : 'New here?';
-    $('#switch').textContent = reg ? 'Sign in' : 'Create an account';
-    $('#err').classList.remove('on');
-  };
   const fail = (msg) => { const e = $('#err'); e.textContent = msg; e.classList.add('on'); };
 
-  fetch('/api/auth/config', { credentials: 'include' })
-    .then((r) => r.json())
-    .then((c) => { signupOpen = !!c.signupOpen; show(); })
-    .catch(() => {});
-
-  $('#switch').addEventListener('click', () => { mode = mode === 'login' ? 'register' : 'login'; show(); });
+  $('#showPw').addEventListener('click', () => {
+    const p = $('#password'), show = p.type === 'password';
+    p.type = show ? 'text' : 'password';
+    $('#showPw').textContent = show ? 'Hide' : 'Show';
+    $('#showPw').setAttribute('aria-pressed', String(show));
+  });
 
   $('#form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    $('#err').classList.remove('on');
     const email = $('#email').value.trim(), password = $('#password').value;
-    if (!email || !password) return fail('Enter your email and password');
-    if (mode === 'register' && password.length < 8) return fail('Password must be at least 8 characters');
-    const btn = $('#go'); btn.disabled = true;
+    if (!email || !password) return fail('Enter your email and password.');
+    const btn = $('#go'); btn.disabled = true; btn.textContent = 'Signing in…';
     try {
-      const body = mode === 'register' ? { name: $('#name').value.trim(), email, password } : { email, password };
-      const res = await fetch(`/api/auth/${mode}`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const res = await fetch('/api/auth/login', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) {
         const d = Array.isArray(j.details) && j.details[0] ? j.details[0].message : '';
-        return fail(d || j.error || 'Something went wrong — try again');
+        return fail(d || j.error || 'Sign-in didn’t work. Try again.');
       }
       location.href = '/';
-    } catch (err) {
-      fail('Can’t reach the server — check your connection');
+    } catch {
+      fail('Can’t reach Room Measure. Check your connection and try again.');
     } finally {
-      btn.disabled = false;
+      btn.disabled = false; btn.textContent = 'Sign in';
     }
   });
 
