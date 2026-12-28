@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in — Room Measure</title>
+<meta name="theme-color" content="#1f6feb">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1c2430;--muted:#6b7380;--line:#e2e5ea;--accent:#1f6feb;--accent-soft:#e8f0fe;--warn:#b42318;--warn-soft:#fdecea}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{min-height:100dvh;display:grid;place-items:center;padding:24px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px 24px;width:100%;max-width:380px;box-shadow:0 6px 24px rgba(20,30,50,.06)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-bottom:4px}
+.brand svg{width:30px;height:30px}
+p.sub{color:var(--muted);margin:0 0 20px}
+label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:12px}
+input{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fff}
+input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+button{font:inherit;width:100%;border:0;border-radius:9px;padding:11px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer;margin-top:4px}
+button:disabled{opacity:.6;cursor:default}
+.err{display:none;background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:9px 11px;font-size:13px;margin-bottom:12px}
+.err.on{display:block}
+.switch{text-align:center;margin-top:16px;font-size:14px;color:var(--muted)}
+.switch a{color:var(--accent);font-weight:600;cursor:pointer;text-decoration:none}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<main>
+  <form class="card" id="form" novalidate>
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="#1f6feb" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h4M3 15h4M9 3v4M15 3v4"/></svg>Room Measure</div>
+    <p class="sub" id="sub">Sign in to your measurements</p>
+    <div class="err" id="err" role="alert"></div>
+    <label id="nameRow" hidden>Your name<input id="name" autocomplete="name" maxlength="120"></label>
+    <label>Email<input id="email" type="email" autocomplete="email" required maxlength="200"></label>
+    <label>Password<input id="password" type="password" autocomplete="current-password" required minlength="8" maxlength="200"></label>
+    <button type="submit" id="go">Sign in</button>
+    <div class="switch" id="switchRow" hidden><span id="switchText">New here?</span> <a id="switch">Create an account</a></div>
+  </form>
+</main>
+<script src="/login.js"></script>
+</body>
+</html>

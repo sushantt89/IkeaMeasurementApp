@@ -1,0 +1,22 @@
+# Render blueprint: in Render, New + → Blueprint → pick this repository. See README.md.
+services:
+  - type: web
+    name: room-measure
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGODB_URI        # your MongoDB Atlas connection string (database name: room-measure)
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ALLOW_SIGNUP
+        value: "false"

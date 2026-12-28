@@ -1,0 +1,31 @@
+{
+  "name": "room-measure",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Room Measure: measure rooms on site — plan view, per-wall drawings, photos, PDF/CSV reports. Own login and storage.",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "dev": "node --watch --env-file-if-exists=.env server/index.js",
+    "reset-password": "node --env-file-if-exists=.env scripts/reset-password.js",
+    "copy-from-tracker": "node --env-file-if-exists=.env scripts/copy-from-tracker.js"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "compression": "^1.8.1",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.7.0",
+    "heic-convert": "^2.1.0",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.24.4",
+    "multer": "^2.4.0",
+    "sharp": "^0.35.5",
+    "zod": "^4.6.5"
+  }
+}
