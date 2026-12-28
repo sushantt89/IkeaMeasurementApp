@@ -2,6 +2,13 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const fail = (msg) => { const e = $('#err'); e.textContent = msg; e.classList.add('on'); };
+  const adminMode = /^\/admin(\.html)?\/?$/.test(location.pathname);
+  if (adminMode) {
+    document.title = 'Admin sign in · Room Measure';
+    $('#form h2').textContent = 'Admin sign in';
+    $('#form .sub').textContent = 'Only admin accounts can sign in here.';
+    $('.help').textContent = 'Measuring on site? Use the normal sign-in page instead.';
+  }
 
   $('#showPw').addEventListener('click', () => {
     const p = $('#password'), show = p.type === 'password';
@@ -22,6 +29,13 @@
       if (!res.ok) {
         const d = Array.isArray(j.details) && j.details[0] ? j.details[0].message : '';
         return fail(d || j.error || 'Sign-in didn’t work. Try again.');
+      }
+      if (adminMode) {
+        if (!j.user || j.user.role !== 'admin') {
+          await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+          return fail('This account isn’t an admin. Ask an admin for access, or use the normal sign-in page.');
+        }
+        return location.replace('/admin');
       }
       location.href = '/';
     } catch {

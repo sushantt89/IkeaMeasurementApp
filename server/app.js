@@ -51,7 +51,8 @@ export function createApp() {
   const noCache = (res) => res.setHeader('Cache-Control', 'no-cache');
   const page = (file, needAdmin = false) => async (req, res) => {
     const u = await currentUser(req);
-    if (!u) return res.redirect(302, '/login');
+    // Admins sign in on /admin itself; the normal sign-in page never mentions admin
+    if (!u) { if (!needAdmin) return res.redirect(302, '/login'); noCache(res); return res.sendFile(path.join(PUBLIC, 'login.html')); }
     if (needAdmin && u.role !== 'admin') return res.redirect(302, '/');
     noCache(res); res.sendFile(path.join(PUBLIC, file));
   };
@@ -61,7 +62,7 @@ export function createApp() {
     if (await currentUser(req)) return res.redirect(302, '/');
     noCache(res); res.sendFile(path.join(PUBLIC, 'login.html'));
   });
-  app.get('/logout', (_req, res) => { clearSession(res); res.redirect(302, '/login'); });
+  app.get('/logout', (req, res) => { clearSession(res); res.redirect(302, req.query.to === 'admin' ? '/admin' : '/login'); });
 
   app.use(express.static(PUBLIC, {
     index: false,

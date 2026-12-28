@@ -12,7 +12,7 @@
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     });
     const j = await res.json().catch(() => ({}));
-    if (res.status === 401) { location.href = '/login'; throw new Error('Signed out'); }
+    if (res.status === 401) { location.href = '/admin'; throw new Error('Signed out'); }
     if (!res.ok) {
       const d = Array.isArray(j.details) && j.details[0] ? j.details[0].message : '';
       throw new Error(d || j.error || `Something went wrong (${res.status})`);
