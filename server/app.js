@@ -53,6 +53,7 @@ export function createApp() {
     const u = await currentUser(req);
     // Admins sign in on /admin itself; the normal sign-in page never mentions admin
     if (!u) { if (!needAdmin) return res.redirect(302, '/login'); noCache(res); return res.sendFile(path.join(PUBLIC, 'login.html')); }
+    if (u.mustChangePassword) return res.redirect(302, needAdmin ? '/change-password?next=/admin' : '/change-password');
     if (needAdmin && u.role !== 'admin') return res.redirect(302, '/');
     noCache(res); res.sendFile(path.join(PUBLIC, file));
   };
@@ -61,6 +62,10 @@ export function createApp() {
   app.get(['/login', '/login.html'], async (req, res) => {
     if (await currentUser(req)) return res.redirect(302, '/');
     noCache(res); res.sendFile(path.join(PUBLIC, 'login.html'));
+  });
+  app.get(['/change-password', '/change-password.html'], async (req, res) => {
+    if (!(await currentUser(req))) return res.redirect(302, '/login');
+    noCache(res); res.sendFile(path.join(PUBLIC, 'change-password.html'));
   });
   app.get('/logout', (req, res) => { clearSession(res); res.redirect(302, req.query.to === 'admin' ? '/admin' : '/login'); });
 

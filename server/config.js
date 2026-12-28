@@ -8,6 +8,8 @@ export const env = {
   JWT_SECRET: process.env.JWT_SECRET || '',
   JWT_EXPIRES_DAYS: Number(process.env.JWT_EXPIRES_DAYS || 60),
   MAX_UPLOAD_MB: Number(process.env.MAX_UPLOAD_MB || 40),
+  /** The address people open, used in the sign-in details the admin page copies. */
+  APP_URL: (process.env.APP_URL || 'https://measurement.wyeleeassembly.com.au').replace(/\/+$/, ''),
   /** Only for running the production build on plain http (e.g. on your own computer). */
   COOKIE_SECURE: process.env.COOKIE_SECURE,
 };

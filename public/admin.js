@@ -2,7 +2,7 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let me = null, people = [];
+  let me = null, people = [], appUrl = location.origin;
 
   /* ---------- helpers ---------- */
   async function api(path, opts = {}) {
@@ -51,7 +51,7 @@
   async function load() {
     try {
       const [m, o, u] = await Promise.all([api('/auth/me'), api('/admin/overview'), api('/admin/users')]);
-      me = m.user; people = u.items;
+      me = m.user; people = u.items; if (o.appUrl) appUrl = o.appUrl;
       $('#uPeople').textContent = o.users;
       $('#uPeopleNote').textContent = o.users === o.active ? (o.users === 1 ? 'person' : 'people') : `people, ${o.users - o.active} turned off`;
       $('#uHouses').textContent = o.houses; $('#uRooms').textContent = o.rooms; $('#uPhotos').textContent = o.photos;
@@ -94,7 +94,7 @@
         <label>Email<input id="aEmail" type="email" autocomplete="off" maxlength="200" required placeholder="sam@example.com"></label>
         <label>Access<select id="aRole"><option value="user">Member: measures their own houses</option><option value="admin">Admin: also manages people</option></select></label>
         <label>Password<span class="inline"><input id="aPass" type="text" autocomplete="new-password" maxlength="200" value="${esc(newPassword())}"><button type="button" class="btn" id="aGen">New</button></span></label>
-        <p style="color:var(--graphite);font-size:13.5px;margin:-6px 0 16px">At least 8 characters. Send it to them; they can sign in straight away.</p>
+        <p style="color:var(--graphite);font-size:13.5px;margin:-6px 0 16px">At least 8 characters. It’s temporary: they’ll be asked to choose their own the first time they sign in.</p>
         <div class="foot"><button type="button" class="btn" id="aCancel">Cancel</button><button type="submit" class="btn primary">Create account</button></div>
       </form>`);
     $('#aGen').onclick = () => { $('#aPass').value = newPassword(); };
@@ -104,7 +104,7 @@
       const body = { name: $('#aName').value.trim(), email: $('#aEmail').value.trim(), role: $('#aRole').value, password: $('#aPass').value };
       try {
         const { user } = await api('/admin/users', { body });
-        const details = `Room Measure: ${location.origin}\nEmail: ${user.email}\nPassword: ${body.password}`;
+        const details = `Room Measure: ${appUrl}\nEmail: ${user.email}\nTemporary password: ${body.password}\nYou’ll choose your own password when you first sign in.`;
         open('Account created', `
           <div class="done"><p><b>${esc(user.name || user.email)}</b> can sign in now. Send them these details:</p><pre>${esc(details)}</pre>
           <button class="btn primary" id="cpy">Copy sign-in details</button></div>
@@ -129,7 +129,7 @@
           <span class="switch"><input type="checkbox" id="eActive" ${p.active ? 'checked' : ''} ${self ? 'disabled' : ''} aria-label="Can sign in"><i></i></span></div>
         <div class="foot"><button type="submit" class="btn primary">Save changes</button></div>
       </form>
-      <div class="block"><h4>Set a new password</h4><p>${self ? 'Your other devices stay signed in.' : 'They’ll be signed out everywhere and need the new password.'}</p>
+      <div class="block"><h4>Set a new password</h4><p>${self ? 'Your other devices stay signed in.' : 'They’ll be signed out everywhere, sign in with this temporary password, then choose their own.'}</p>
         <form id="pwForm" class="inline" novalidate><input id="ePass" type="text" autocomplete="new-password" maxlength="200" value="${esc(newPassword())}" aria-label="New password"><button class="btn" type="submit">Set password</button></form></div>
       ${self ? '' : `<div class="block"><h4>Sign out everywhere</h4><p>Ends their sessions on every phone and computer. Their password stays the same.</p><button class="btn" id="eOut">Sign out everywhere</button></div>
       <div class="block"><h4>Delete account</h4><p>Deletes ${esc(p.name || p.email)} with ${p.houses} ${p.houses === 1 ? 'house' : 'houses'}, ${p.rooms} ${p.rooms === 1 ? 'room' : 'rooms'} and ${p.photos} ${p.photos === 1 ? 'photo' : 'photos'}. This can’t be undone.</p><button class="btn danger" id="eDel">Delete account</button></div>`}
@@ -146,7 +146,7 @@
       const password = $('#ePass').value;
       try {
         await api(`/admin/users/${id}/password`, { body: { password } });
-        const details = `Room Measure: ${location.origin}\nEmail: ${p.email}\nNew password: ${password}`;
+        const details = `Room Measure: ${appUrl}\nEmail: ${p.email}\nTemporary password: ${password}\nYou’ll choose your own password when you sign in.`;
         open('Password set', `<div class="done"><p>Send ${esc(p.name || p.email)} the new password:</p><pre>${esc(details)}</pre><button class="btn primary" id="cpy">Copy sign-in details</button></div><div class="foot"><button class="btn" id="fin">Done</button></div>`);
         $('#cpy').onclick = () => copy(details); $('#fin').onclick = close;
       } catch (err) { fail(err.message); }

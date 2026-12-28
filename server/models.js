@@ -13,6 +13,8 @@ const userSchema = new Schema(
     /** Turned-off accounts can't sign in; their rooms are kept. */
     active: { type: Boolean, default: true },
     lastLoginAt: Date,
+    /** Set when an admin chose the password; the person must pick their own at their next sign-in. */
+    mustChangePassword: { type: Boolean, default: false },
     /** Bumped to sign out every device (password change, "sign out everywhere", turning the account off). */
     tokenVersion: { type: Number, default: 0 },
   },

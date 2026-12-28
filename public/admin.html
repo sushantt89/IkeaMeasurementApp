@@ -49,7 +49,7 @@ tr.off .avatar{background:var(--rule-2);color:#fff}
   td[data-k]::before{content:attr(data-k);color:var(--graphite);font-size:12.5px;display:inline-block;min-width:96px}
   td.act{padding-top:8px}
 }
-@media(max-width:520px){.wm-text{display:none}}
+@media(max-width:520px){.wm-text{display:none}.topbar .btn.sm{padding:6px 9px}}
 /* drawer */
 .scrim{position:fixed;inset:0;background:rgba(21,35,63,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:60;display:none}
 .scrim.on{display:block}
@@ -94,6 +94,7 @@ tr.off .avatar{background:var(--rule-2);color:#fff}
     <a class="wordmark" href="/" aria-label="Room Measure home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#f5b81c"/><g fill="none" stroke="#15233f" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="1.2"/><path d="M5 10h3M5 14h3M10 5v3M14 5v3"/></g></svg><span class="wm-text">Room Measure</span></a>
     <div style="flex:1"></div>
     <a class="btn sm" href="/">Back to measuring</a>
+    <a class="btn sm" href="/change-password?next=/admin">Change password</a>
     <a class="btn sm" href="/logout?to=admin">Log out</a>
   </div>
   <div class="tape" aria-hidden="true"></div>

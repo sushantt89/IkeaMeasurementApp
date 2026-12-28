@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { User, RoomMeasure, RoomPhoto } from './models.js';
 import { parse, badRequest, notFound } from './http.js';
 import { hashPassword, zEmail, zPassword } from './auth.js';
+import { env } from './config.js';
 
 /** Admin API: everything here needs an admin (see requireAdmin in app.js). */
 const r = Router();
@@ -32,7 +33,7 @@ r.get('/overview', async (_req, res) => {
   let houses = 0, rooms = 0, photos = 0, bytes = 0;
   use.forEach((v) => { houses += v.houses || 0; rooms += v.rooms || 0; photos += v.photos || 0; bytes += v.photoBytes || 0; });
   const [users, active, admins] = await Promise.all([User.countDocuments(), User.countDocuments({ active: { $ne: false } }), User.countDocuments({ role: 'admin' })]);
-  res.json({ users, active, admins, houses, rooms, photos, photoBytes: bytes });
+  res.json({ users, active, admins, houses, rooms, photos, photoBytes: bytes, appUrl: env.APP_URL });
 });
 
 r.get('/users', async (_req, res) => {
@@ -43,7 +44,7 @@ r.get('/users', async (_req, res) => {
 r.post('/users', async (req, res) => {
   const b = parse(z.object({ name: z.string().trim().max(120).optional().default(''), email: zEmail, password: zPassword, role: z.enum(['admin', 'user']).default('user') }), req.body);
   if (await User.exists({ email: b.email })) throw badRequest('There is already an account with that email');
-  const u = await User.create({ name: b.name, email: b.email, passwordHash: await hashPassword(b.password), role: b.role });
+  const u = await User.create({ name: b.name, email: b.email, passwordHash: await hashPassword(b.password), role: b.role, mustChangePassword: true });
   res.status(201).json({ user: shape(u.toObject()) });
 });
 
@@ -71,6 +72,7 @@ r.post('/users/:id/password', async (req, res) => {
   const u = await User.findById(id);
   if (!u) throw notFound('Unknown user');
   u.passwordHash = await hashPassword(password);
+  u.mustChangePassword = id !== req.userId; // someone else's: they choose their own at next sign-in
   if (id !== req.userId) u.tokenVersion = (u.tokenVersion || 0) + 1; // their other devices must sign in again
   await u.save();
   res.json({ ok: true });

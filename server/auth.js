@@ -31,9 +31,9 @@ export async function currentUser(req) {
   if (!token) return null;
   try {
     const p = jwt.verify(token, env.JWT_SECRET);
-    const user = await User.findById(p.sub).select('tokenVersion role active').lean();
+    const user = await User.findById(p.sub).select('tokenVersion role active mustChangePassword').lean();
     if (!user || user.active === false || (user.tokenVersion || 0) !== p.v) return null;
-    req._user = { id: String(user._id), role: user.role || 'user' };
+    req._user = { id: String(user._id), role: user.role || 'user', mustChangePassword: !!user.mustChangePassword };
   } catch { /* bad or expired token */ }
   return req._user;
 }
@@ -42,6 +42,7 @@ export async function currentUser(req) {
 export async function requireAuth(req, _res, next) {
   const u = await currentUser(req);
   if (!u) return next(unauthorized());
+  if (u.mustChangePassword) return next(forbidden('Choose your new password first'));
   req.userId = u.id; req.role = u.role;
   next();
 }
@@ -50,6 +51,7 @@ export async function requireAdmin(req, _res, next) {
   const u = await currentUser(req);
   if (!u) return next(unauthorized());
   if (u.role !== 'admin') return next(forbidden('Only admins can do this'));
+  if (u.mustChangePassword) return next(forbidden('Choose your new password first'));
   req.userId = u.id; req.role = u.role;
   next();
 }
@@ -65,7 +67,7 @@ r.post('/login', limiter, async (req, res) => {
   user.lastLoginAt = new Date();
   await user.save();
   res.cookie(COOKIE_NAME, signToken(user), cookieOptions());
-  res.json({ user: { id: String(user._id), name: user.name, email: user.email, role: user.role } });
+  res.json({ user: { id: String(user._id), name: user.name, email: user.email, role: user.role, mustChangePassword: !!user.mustChangePassword } });
 });
 
 r.post('/logout', (_req, res) => {
@@ -77,17 +79,23 @@ r.get('/me', async (req, res) => {
   const u = await currentUser(req);
   if (!u) throw unauthorized();
   const user = await User.findById(u.id).lean();
-  res.json({ user: { id: u.id, name: user.name, email: user.email, role: user.role || 'user' } });
+  res.json({ user: { id: u.id, name: user.name, email: user.email, role: user.role || 'user', mustChangePassword: !!user.mustChangePassword } });
 });
 
-/** Change your own password (signs out every other device). */
+/** Change your own password (signs out every other device).
+ *  Right after an admin set the password, the current one isn't asked again: they've just signed in with it. */
 r.post('/password', limiter, async (req, res) => {
   const u = await currentUser(req);
   if (!u) throw unauthorized();
-  const body = parse(z.object({ current: z.string().min(1).max(200), password: zPassword }), req.body);
+  const body = parse(z.object({ current: z.string().max(200).optional(), password: zPassword }), req.body);
   const user = await User.findById(u.id).select('+passwordHash');
-  if (!(await bcrypt.compare(body.current, user.passwordHash))) throw badRequest('Your current password is wrong');
+  if (!user.mustChangePassword) {
+    if (!body.current) throw badRequest('Enter your current password');
+    if (!(await bcrypt.compare(body.current, user.passwordHash))) throw badRequest('Your current password is wrong');
+  }
+  if (await bcrypt.compare(body.password, user.passwordHash)) throw badRequest('Choose a password that’s different from the one you have now');
   user.passwordHash = await hashPassword(body.password);
+  user.mustChangePassword = false;
   user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
   res.cookie(COOKIE_NAME, signToken(user), cookieOptions());
