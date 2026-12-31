@@ -163,6 +163,19 @@ table.rt th{background:var(--paper);font-weight:650;color:var(--ink-2);border-bo
 .app-foot{max-width:1440px;margin:-40px auto 0;padding:0 18px 40px;font-size:14px}
 .app-foot a{color:var(--graphite)}
 .app-foot a:hover{color:var(--ink)}
+/* plan / 3D */
+#planCard h2 .grow{flex:1;min-width:0}
+#planCard h2 .seg{font-stretch:100%}
+#view3d,#v3dBar,#v3dHint{display:none}
+#planCard.mode3d #view3d{display:block}
+#planCard.mode3d #v3dBar{display:flex;margin-top:8px}
+#planCard.mode3d #v3dHint{display:block}
+#planCard.mode3d #plan,#planCard.mode3d #planTools,#planCard.mode3d #shapeBar,#planCard.mode3d #planHint{display:none}
+#view3d{touch-action:pan-y;cursor:grab;background:linear-gradient(#fbfcfd,#eef2f6);user-select:none;-webkit-user-select:none}
+#view3d.dragging{cursor:grabbing}
+#view3d svg{max-height:58vh}
+.views3d{display:grid;gap:12px;grid-template-columns:1fr 1fr;max-width:900px}
+@media(max-width:700px){.views3d{grid-template-columns:1fr}}
 /* inside Personal Tracker */
 .embed .topbar{position:sticky}
 .embed .wordmark{display:none}
@@ -238,7 +251,7 @@ table.rt th{background:var(--paper);font-weight:650;color:var(--ink-2);border-bo
       <div class="fields">
         <label class="f">Room name<input data-room="name" type="text"></label>
         <label class="f">Units<select data-room="units"><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></select></label>
-        <label class="f">Ceiling height<div class="unit-in"><input data-room="ceiling" type="number" inputmode="decimal" step="any"><span class="u"></span></div></label>
+        <label class="f">Ceiling height at centre of room<div class="unit-in"><input data-room="ceiling" type="number" inputmode="decimal" step="any"><span class="u"></span></div></label>
         <label class="f">Floor type<input data-room="floorType" list="floorTypes" type="text"></label>
         <label class="f">Wall type (default)<select data-room="wallType"><option>Gyprock</option><option>Brick</option></select></label>
       </div>
@@ -253,6 +266,7 @@ table.rt th{background:var(--paper);font-weight:650;color:var(--ink-2);border-bo
     <div class="card" style="margin-top:16px">
       <h2>Walls <span class="note">Walk around the room clockwise. Each wall turns from the one before it.</span></h2>
       <div style="overflow-x:auto"><table class="walls" id="wallTable"></table></div>
+      <p class="hint">Measure the ceiling height at the centre of the room (above). If it's different where it meets a wall, enter that wall's height in its row. Leave it empty when it's the same. If the ceiling slopes from that wall and then goes flat, enter how far in the slope goes, measured along the floor from the wall.</p>
       <div class="row" style="margin-top:10px">
         <button class="btn" id="addWall">+ Add wall</button>
         <label class="row note"><input type="checkbox" id="openRoom"> Open side (not all walls closed, e.g. 3 walls)</label>
@@ -271,10 +285,18 @@ table.rt th{background:var(--paper);font-weight:650;color:var(--ink-2);border-bo
   <!-- PLAN & WALLS -->
   <section class="view on" id="v-plan">
     <div class="grid2" style="margin-top:0">
-      <div class="card">
-        <h2>Bird's-eye plan</h2>
+      <div class="card" id="planCard">
+        <h2><span class="grow">Bird's-eye plan</span><span class="seg" id="planMode" role="group" aria-label="View"><button type="button" data-mode="plan" class="on">Plan</button><button type="button" data-mode="3d">3D</button></span></h2>
         <div class="toolbar" id="planTools"></div>
         <div class="svgbox" id="plan"></div>
+        <div class="svgbox" id="view3d" aria-label="3D view. Drag sideways to turn the room."></div>
+        <div class="row" id="v3dBar">
+          <button type="button" class="btn sm" data-turn="-45" aria-label="Turn left">↺ Turn</button>
+          <button type="button" class="btn sm" data-turn="45" aria-label="Turn right">Turn ↻</button>
+          <span class="seg" role="group" aria-label="Look from"><button type="button" data-tilt="15">Low</button><button type="button" data-tilt="32" class="on">Middle</button><button type="button" data-tilt="60">High</button></span>
+          <button type="button" class="btn sm ghost" data-reset>Reset</button>
+        </div>
+        <div class="hint" id="v3dHint">Drag sideways to turn the room. The walls nearest you are left out so you can see inside. Gold lines show where the ceiling slopes; the shaded gold area is the flat part.</div>
         <div class="row" id="shapeBar" style="margin-top:8px"></div>
         <div class="hint" id="planHint"></div>
         <div class="stats" id="roomStats"></div>

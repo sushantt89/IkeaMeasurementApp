@@ -51,7 +51,7 @@ function fmtU(mm, r = room()) { return fmt(mm, r) + ' ' + (r?.units || 'mm'); }
 function parse(val, r = room()) { const n = parseFloat(String(val).replace(',', '.')); return isNaN(n) ? null : n * UNITF[r?.units || 'mm']; }
 
 /* ---------- model helpers ---------- */
-function mkWall(length, turn, type) { return {id: uid('w'), length, turn, type: type || '', height: null, note: '', items: []}; }
+function mkWall(length, turn, type) { return {id: uid('w'), length, turn, type: type || '', height: null, slopeIn: null, note: '', items: []}; }
 function mkItem(kind, wall, centreAt, r) {
   const k = KINDS[kind], L = wall.length;
   let left = k.cls === 'open' ? centreAt - k.w / 2 : centreAt;
@@ -90,6 +90,14 @@ function applyShape(r, shape, p) {
   }
 }
 const wallH = (r, w) => (w.height != null && w.height > 0) ? w.height : r.ceiling;
+/* r.ceiling is measured at the centre of the room; walls can have their own height */
+/* how far the ceiling slope reaches in from a wall before the ceiling goes flat (null = all the way to the centre) */
+const slopeText = (r, w) => (w.slopeIn > 0 && wallH(r, w) !== r.ceiling) ? `slopes ${fmtU(w.slopeIn, r)} in` : '';
+function ceilingText(r) {
+  const hs = r.walls.map(w => wallH(r, w)), mn = Math.min(...hs), mx = Math.max(...hs);
+  if (!hs.length || (mn === r.ceiling && mx === r.ceiling)) return fmtU(r.ceiling, r);
+  return `${fmtU(r.ceiling, r)} at centre, ${mn === mx ? fmtU(mn, r) : `${fmt(mn, r)}–${fmtU(mx, r)}`} at walls`;
+}
 const isPoint = it => KINDS[it.kind].cls === 'point';
 function itemLeft(it, w) { return it.ref === 'L' ? it.dist : (isPoint(it) ? w.length - it.dist : w.length - it.dist - it.w); }
 function setItemLeft(it, w, left) {
@@ -680,7 +688,7 @@ function planSVG(r, opt = {}) {
     o += `<text x="${cx}" y="${cy - fs * 0.5}" font-size="${fs * 0.75}" fill="#1c2430" text-anchor="middle" font-weight="700">${esc(r.name)}</text>`;
     const rs = roomSize(r);
     o += `<text x="${cx}" y="${cy + fs * 0.5}" font-size="${fs * 0.55}" fill="#6b7380" text-anchor="middle">${fmt(rs.x, r)} × ${fmt(rs.y, r)} · ${(g.area / 1e6).toFixed(2)} m²</text>`;
-    o += `<text x="${cx}" y="${cy + fs * 1.3}" font-size="${fs * 0.5}" fill="#6b7380" text-anchor="middle">${esc(r.floorType || '')} · Ceiling ${fmtU(r.ceiling, r)}</text>`;
+    o += `<text x="${cx}" y="${cy + fs * 1.3}" font-size="${fs * 0.5}" fill="#6b7380" text-anchor="middle">${esc(r.floorType || '')} · Ceiling ${ceilingText(r)}</text>`;
   }
   if (opt.edit) {
     const pts = planPoints(r), hr = fs * 0.5;
@@ -867,7 +875,7 @@ function renderHouse() {
   $('#houseStats').innerHTML = `<span>Rooms <b>${h.rooms.length}</b></span><span>Measured floor area <b>${(area / 1e6).toFixed(2)} m²</b></span><span>Last change <b>${ago(h.updated)}</b></span>`;
   $('#roomList').innerHTML = h.rooms.slice().sort((a, b) => (a.created || 0) - (b.created || 0)).map(r => {
     const rs = roomSize(r), n = r.walls.reduce((a, w) => a + w.items.length, 0);
-    return `<div class="li" data-openroom="${r.id}"><div class="ic">${ICON_ROOM}</div><div class="grow"><div class="t">${esc(r.name || 'Untitled')}</div><div class="s">${fmt(rs.x, r)} × ${fmt(rs.y, r)} ${r.units} · ${r.walls.length} walls · ${n} item${n === 1 ? '' : 's'} · ceiling ${fmtU(r.ceiling, r)}</div></div><button class="btn sm danger" data-delroom="${r.id}" title="Delete room">✕</button></div>`;
+    return `<div class="li" data-openroom="${r.id}"><div class="ic">${ICON_ROOM}</div><div class="grow"><div class="t">${esc(r.name || 'Untitled')}</div><div class="s">${fmt(rs.x, r)} × ${fmt(rs.y, r)} ${r.units} · ${r.walls.length} walls · ${n} item${n === 1 ? '' : 's'} · ceiling ${ceilingText(r)}</div></div><button class="btn sm danger" data-delroom="${r.id}" title="Delete room">✕</button></div>`;
   }).join('');
 }
 function openRoom(id, t = 'setup') { cur = id; const r = room(); if (!r) return; if (!H(r.id).snap) snapNow(r); curHouse = r.houseId; screen = 'room'; tab = t; selWall = 0; selItem = null; saveLocal(); renderAll(); window.scrollTo(0, 0); }
@@ -907,14 +915,15 @@ function renderSetup() {
   $('#shapeInputs').innerHTML = `<div class="fields">${si}</div><div class="row" style="margin-top:10px"><button class="btn primary" id="applyShape">Create ${SHAPES[sp].name} room</button>${sp === 'custom' ? '<span class="note">Then add each wall below with its length and turn.</span>' : ''}</div>`;
   // wall table
   const turnOpts = [[90, 'Right 90°'], [-90, 'Left 90°'], [0, 'Straight'], [45, 'Right 45°'], [-45, 'Left 45°'], [135, 'Right 135°'], [-135, 'Left 135°']];
-  $('#wallTable').innerHTML = `<tr><th>Wall</th><th>Length (${u})</th><th>Turn from previous</th><th>Wall type</th><th>Height (${u})</th><th></th></tr>` +
+  $('#wallTable').innerHTML = `<tr><th>Wall</th><th>Length (${u})</th><th>Turn from previous</th><th>Wall type</th><th>Ceiling height at this wall (${u})</th><th>Ceiling slope goes in (${u})</th><th></th></tr>` +
     r.walls.map((w, i) => {
       const t = Number(w.turn) || 0, known = turnOpts.some(o => o[0] === t);
       return `<tr><td><span class="lbl">${letter(i)}</span></td>
       <td><input type="number" inputmode="decimal" step="any" data-wi="${i}" data-wf="length" value="${fmt(w.length)}"></td>
       <td>${i === 0 ? '<span class="note">start</span>' : `<div class="row" style="flex-wrap:nowrap"><select data-wi="${i}" data-wf="turnSel">${turnOpts.map(o => `<option value="${o[0]}" ${o[0] === t ? 'selected' : ''}>${o[1]}</option>`).join('')}<option value="c" ${known ? '' : 'selected'}>Custom</option></select><input type="number" step="any" style="width:84px" data-wi="${i}" data-wf="turn" value="${t}" title="degrees, + = right"></div>`}</td>
       <td>${wallTypeSel(`data-wi="${i}" data-wf="type"`, w.type, r.wallType)}</td>
-      <td><input type="number" inputmode="decimal" step="any" data-wi="${i}" data-wf="height" value="${w.height ? fmt(w.height) : ''}" placeholder="${fmt(r.ceiling)}"></td>
+      <td><input type="number" inputmode="decimal" step="any" data-wi="${i}" data-wf="height" value="${w.height ? fmt(w.height) : ''}" placeholder="${fmt(r.ceiling)} (same as centre)" title="Leave empty if it's the same as the centre of the room"></td>
+      <td><input type="number" inputmode="decimal" step="any" data-wi="${i}" data-wf="slopeIn" value="${w.slopeIn ? fmt(w.slopeIn) : ''}" placeholder="${wallH(r, w) === r.ceiling ? 'flat' : 'to centre'}" title="Measured along the floor: from this wall to the spot under where the slope meets the flat ceiling" ${wallH(r, w) === r.ceiling ? 'disabled' : ''}></td>
       <td><button class="btn sm danger" data-delwall="${i}" title="Remove wall">✕</button></td></tr>`;
     }).join('');
   $('#openRoom').checked = !!r.open;
@@ -923,7 +932,7 @@ function renderSetup() {
 function renderClosure() {
   const r = room(), g = geom(r);
   const rs = roomSize(r);
-  $('#closureWarn').innerHTML = `<p class="note" style="margin:10px 0 0">Overall room size: <b>${fmtU(rs.x)} × ${fmtU(rs.y)}</b> (width × length) · ceiling ${fmtU(r.ceiling)}${r.open ? '' : ` · floor area ${(g.area / 1e6).toFixed(2)} m²`}</p>` + ((!r.open && r.walls.length > 2 && g.gap > 5)
+  $('#closureWarn').innerHTML = `<p class="note" style="margin:10px 0 0">Overall room size: <b>${fmtU(rs.x)} × ${fmtU(rs.y)}</b> (width × length) · ceiling ${ceilingText(r)}${r.open ? '' : ` · floor area ${(g.area / 1e6).toFixed(2)} m²`}</p>` + ((!r.open && r.walls.length > 2 && g.gap > 5)
     ? `<div class="warn">The walls don't meet up — there is a ${fmtU(g.gap)} gap between the end of the last wall and the start of wall A. <button class="btn sm" id="fixClose">Adjust last wall to close</button><button class="btn sm" id="addClose">Add closing wall</button></div>` : '');
 }
 function renderTools() {
@@ -957,7 +966,8 @@ function renderWallPanel() {
   const u = r.units;
   $('#wallFields').innerHTML = `<div class="fields" style="margin-top:10px">
     <label class="f">Wall ${letter(selWall)} length<div class="unit-in"><input type="number" inputmode="decimal" step="any" data-pf="length" value="${fmt(w.length)}"><span>${u}</span></div></label>
-    <label class="f">Height<div class="unit-in"><input type="number" inputmode="decimal" step="any" data-pf="height" value="${w.height ? fmt(w.height) : ''}" placeholder="${fmt(r.ceiling)} (ceiling)"><span>${u}</span></div></label>
+    <label class="f">Ceiling height at this wall<div class="unit-in"><input type="number" inputmode="decimal" step="any" data-pf="height" value="${w.height ? fmt(w.height) : ''}" placeholder="${fmt(r.ceiling)} same as centre"><span>${u}</span></div></label>
+    <label class="f">Ceiling slope goes in<div class="unit-in"><input type="number" inputmode="decimal" step="any" data-pf="slopeIn" value="${w.slopeIn ? fmt(w.slopeIn) : ''}" placeholder="${wallH(r, w) === r.ceiling ? 'flat here' : 'to centre'}" title="Measured along the floor: from this wall to the spot under where the slope meets the flat ceiling" ${wallH(r, w) === r.ceiling ? 'disabled' : ''}><span>${u}</span></div></label>
     <label class="f">Wall type${wallTypeSel('data-pf="type"', w.type, r.wallType)}</label>
     <label class="f">Notes<input data-pf="note" value="${esc(w.note)}" placeholder="optional"></label>
   </div><div class="row" style="justify-content:space-between;margin-top:8px"><div class="stats" id="wallStats" style="margin-top:0"></div>${r.walls.length > 1 ? `<button class="btn sm danger" id="delWallBtn">🗑 Delete wall ${letter(selWall)}</button>` : ''}</div>`;
@@ -1046,16 +1056,190 @@ function renderRoomStats() {
   const op = r.walls.reduce((a, w) => a + w.items.filter(i => DEDUCT[i.kind]).reduce((b, i) => b + i.w * i.h, 0), 0) / 1e6;
   const rs = roomSize(r);
   $('#roomStats').innerHTML = `<span>Room <b>${fmt(rs.x)} × ${fmt(rs.y)} ${r.units}</b></span>` + (r.open ? '' : `<span>Floor area <b>${(g.area / 1e6).toFixed(2)} m²</b></span>`) +
-    `<span>Wall run <b>${fmtU(per)}</b></span><span>Ceiling <b>${fmtU(r.ceiling)}</b></span><span>Walls <b>${r.walls.length}</b></span><span>Net wall area <b>${(wallA - op).toFixed(2)} m²</b></span>`;
+    `<span>Wall run <b>${fmtU(per)}</b></span><span>Ceiling <b>${ceilingText(r)}</b></span><span>Walls <b>${r.walls.length}</b></span><span>Net wall area <b>${(wallA - op).toFixed(2)} m²</b></span>`;
 }
 function renderDrawings() {
   const r = room(); if (!r) return;
   $('#plan').classList.toggle('editing', shapeEdit);
   $('#plan').innerHTML = planSVG(r, {sel: selWall, selItem, interactive: true, id: 'planSvg', edit: shapeEdit, selVtx, frame: vdrag && vdrag.moved ? vdrag.frame : null, snapStart: vdrag && vdrag.snap});
   $('#elev').innerHTML = elevSVG(r, selWall, {selItem, interactive: true, id: 'elevSvg'});
-  renderRoomStats(); renderWallStats(); updateNear();
+  renderRoomStats(); renderWallStats(); updateNear(); render3D(); syncSlopeInputs(r);
   if (tab === 'setup') renderClosure();
 }
+/* ---------- 3D view ----------
+   Walls stand on the plan at their own heights. The ceiling runs from the height measured at the centre of the room
+   to the top of each wall, so a room that's 2 m at wall A and 3 m at wall B shows a sloping ceiling.
+   The walls nearest the viewer are drawn as outlines only, so you can see inside. */
+let view3d = false, yaw3d = -35, pitch3d = 32;
+const VIEW3D_DEFAULT = {yaw: -35, pitch: 32};
+/* The ceiling: measured at the centre of the room (r.ceiling) and where it meets each wall (wallH).
+   From a wall that's lower or higher than the centre, the ceiling slopes "slopeIn" across the room
+   (or all the way to the centre when that's empty), then stays flat at the centre height. */
+function ceilingModel(r, g, ccx, ccy) {
+  const segs = g.segs, N = segs.length, c = r.ceiling;
+  const W = segs.map((s, i) => {
+    const w = r.walls[i], h = wallH(r, w), nx = g.cw ? -s.dy : s.dy, ny = g.cw ? s.dx : -s.dx;
+    const toC = (ccx - s.x1) * nx + (ccy - s.y1) * ny;
+    const inset = h === c ? 0 : Math.max(0, w.slopeIn > 0 ? Math.min(w.slopeIn, Math.max(toC, 0)) : toC);
+    return {s, w, h, nx, ny, inset};
+  });
+  const dist = (o, x, y) => (x - o.s.x1) * o.nx + (y - o.s.y1) * o.ny;
+  const z = (x, y) => {
+    let lo = c, hi = c;
+    W.forEach(o => {
+      if (o.h === c) return;
+      const d = dist(o, x, y); if (d < -1) return;
+      const f = o.inset > 0 ? clamp(d / o.inset, 0, 1) : (d > 1 ? 1 : 0), v = o.h + (c - o.h) * f;
+      if (o.h < c) lo = Math.min(lo, v); else hi = Math.max(hi, v);
+    });
+    return lo < c ? lo : hi;
+  };
+  // corners of the flat part: the room's corners moved in by each wall's slope distance
+  const off = j => ({x: segs[j].x1 + W[j].nx * W[j].inset, y: segs[j].y1 + W[j].ny * W[j].inset, dx: segs[j].dx, dy: segs[j].dy});
+  const meet = (a, b) => { const den = a.dx * b.dy - a.dy * b.dx; if (Math.abs(den) < 1e-6) return {x: b.x, y: b.y}; const t = ((b.x - a.x) * b.dy - (b.y - a.y) * b.dx) / den; return {x: a.x + a.dx * t, y: a.y + a.dy * t}; };
+  const convex = !r.open && N > 2 && r.walls.slice(1).every(w => Math.sign(Number(w.turn) || 0) === Math.sign(Number(r.walls[1].turn) || 0));
+  const inside = q => W.every(o => dist(o, q.x, q.y) >= o.inset - 5);
+  const V = [];
+  for (let k = 0; k <= N; k++) {
+    let q;
+    if (r.open && k === 0) { const o = off(0); q = {x: o.x, y: o.y}; }
+    else if (r.open && k === N) { const o = off(N - 1); q = {x: o.x + segs[N - 1].x2 - segs[N - 1].x1, y: o.y + segs[N - 1].y2 - segs[N - 1].y1}; }
+    else if (k === N) q = V[0];
+    else q = meet(off((k - 1 + N) % N), off(k));
+    if (convex && !inside(q)) q = {x: ccx, y: ccy};
+    V.push(q);
+  }
+  // the top edge of a wall follows the ceiling (an end wall under a sloped ceiling gets a sloped top)
+  const top = i => {
+    const s = segs[i], L = r.walls[i].length, ts = new Set([0, L]);
+    for (let n = 1; n < 24; n++) ts.add(L * n / 24);
+    W.forEach(o => { if (o.h === c) return; const d0 = dist(o, s.x1, s.y1), k = s.dx * o.nx + s.dy * o.ny; if (Math.abs(k) < 1e-9) return;
+      [0, o.inset].forEach(target => { const t = (target - d0) / k; if (t > 0 && t < L) ts.add(t); }); });
+    let line = [...ts].sort((a, b) => a - b).map(t => ({t, z: z(s.x1 + s.dx * t + W[i].nx, s.y1 + s.dy * t + W[i].ny)}));
+    line = line.filter((p, n) => n === 0 || n === line.length - 1 || Math.abs((p.z - line[n - 1].z) / (p.t - line[n - 1].t) - (line[n + 1].z - p.z) / (line[n + 1].t - p.t)) > 1e-4);
+    return line;
+  };
+  return {W, z, V, top, flat: W.every(o => o.h === c)};
+}
+function room3DSVG(r, opt = {}) {
+  const g = geom(r); if (!g.segs.length) return '<div class="empty">Add walls to see the room in 3D.</div>';
+  const yaw = (opt.yaw ?? yaw3d) * Math.PI / 180, pit = (opt.pitch ?? pitch3d) * Math.PI / 180;
+  const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
+  const pts = planPoints(r);
+  // centre of the room: area centroid when closed, otherwise the middle of the corners
+  let ccx = 0, ccy = 0;
+  if (!r.open && pts.length > 2 && g.area > 1) {
+    let a = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], c = p.x * q.y - q.x * p.y; a += c; ccx += (p.x + q.x) * c; ccy += (p.y + q.y) * c; });
+    ccx /= 3 * a; ccy /= 3 * a;
+  } else { pts.forEach(p => { ccx += p.x; ccy += p.y; }); ccx /= pts.length; ccy /= pts.length; }
+  const cm = ceilingModel(r, g, ccx, ccy);
+  const P = (x, y, z) => { const dx = x - ccx, dy = y - ccy, u = dx * cyw - dy * syw, v = dx * syw + dy * cyw; return {x: u, y: -(v * sp + z * cp), d: v * cp - z * sp}; };
+  const pt = p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+  const all = [];
+  const poly = (ps, attrs) => { ps.forEach(p => all.push(p)); return `<polygon points="${ps.map(pt).join(' ')}" ${attrs}/>`; };
+  const hs = r.walls.map(w => wallH(r, w)), maxH = Math.max(r.ceiling, ...hs);
+  const span = Math.max(...pts.map(p => Math.hypot(p.x - ccx, p.y - ccy)), 500) * 2;
+  const S = Math.max(span, maxH), fs = S * 0.045, sw = S * 0.003;
+  const ink = '#15233f', gold = '#b07d00';
+  // floor
+  const floor = poly(pts.map(p => P(p.x, p.y, 0)), `fill="#f3ede0" stroke="${ink}" stroke-width="${sw * 1.4}"${r.open ? ` stroke-dasharray="${fs * 0.5} ${fs * 0.3}"` : ''}`);
+  // walls: bottom edge, then the top edge following the ceiling
+  const walls = g.segs.map((s, i) => {
+    const w = r.walls[i], {nx, ny} = cm.W[i];
+    const nu = nx * cyw - ny * syw, nv = nx * syw + ny * cyw, line = cm.top(i);
+    const outline = [P(s.x1, s.y1, 0), P(s.x2, s.y2, 0), ...line.slice().reverse().map(q => P(s.x1 + s.dx * q.t, s.y1 + s.dy * q.t, q.z))];
+    return {i, w, s, h: hs[i], nx, ny, nu, nv, line, outline, d: outline.reduce((a, p) => a + p.d, 0) / outline.length, front: nv < 0};
+  });
+  let far = '', near = '';
+  walls.filter(o => o.front).sort((a, b) => b.d - a.d).forEach(o => {
+    const L = Math.round(88 - 9 * o.nu);
+    far += poly(o.outline, `fill="hsl(40 10% ${L}%)" stroke="${ink}" stroke-width="${sw * 1.6}" stroke-linejoin="round"`);
+    o.w.items.forEach(it => {
+      const k = KINDS[it.kind], st = it.status || 'existing', c = st === 'remove' ? '#8b939e' : k.color;
+      const along = walkPos(it, o.w, g), half = isPoint(it) ? 70 : it.w / 2;
+      let z0 = it.floor, z1 = it.floor + it.h; if (isPoint(it)) { z0 = it.floor - 70; z1 = it.floor + 70; }
+      z1 = Math.min(z1, cm.z(o.s.x1 + o.s.dx * along + o.nx, o.s.y1 + o.s.dy * along + o.ny)); z0 = Math.max(0, Math.min(z0, z1));
+      const off = 6, at = (t, z) => P(o.s.x1 + o.s.dx * t + o.nx * off, o.s.y1 + o.s.dy * t + o.ny * off, z);
+      const t0 = clamp(along - half, 0, o.w.length), t1 = clamp(along + half, 0, o.w.length);
+      const fill = k.cls === 'obst' ? '#e7e2da' : it.kind === 'window' ? '#cfe6fb' : it.kind === 'sliding' ? '#e6dcfb' : k.cls === 'round' || it.kind === 'ac' ? '#d6eef1' : k.cls === 'point' ? '#ffffff' : '#f8e6d2';
+      far += poly([at(t0, z0), at(t1, z0), at(t1, z1), at(t0, z1)], `fill="${fill}" stroke="${c}" stroke-width="${sw * (isPoint(it) ? 1.4 : 1.8)}"${st === 'new' ? ` stroke-dasharray="${fs * 0.35} ${fs * 0.2}"` : ''}`);
+      if (it.kind === 'window' || it.kind === 'sliding') { const m0 = at((t0 + t1) / 2, z0), m1 = at((t0 + t1) / 2, z1); far += `<line x1="${m0.x}" y1="${m0.y}" x2="${m1.x}" y2="${m1.y}" stroke="${c}" stroke-width="${sw}"/>`; }
+      if (st === 'remove') { const p0 = at(t0, z0), p1 = at(t1, z1), q0 = at(t1, z0), q1 = at(t0, z1); far += `<path d="M${pt(p0)} L${pt(p1)} M${pt(q0)} L${pt(q1)}" stroke="#b42318" stroke-width="${sw * 2}"/>`; }
+    });
+  });
+  // near walls are left out so you can see in: only their line on the floor
+  walls.filter(o => !o.front).forEach(o => { o.outline.forEach(p => all.push(p)); near += `<path d="M${pt(o.outline[0])} L${pt(o.outline[1])}" stroke="${ink}" stroke-width="${sw * 1.6}"/>`; });
+  // ceiling: shaded gold = the flat part at the centre height; gold lines = where it slopes down (or up) to the walls
+  const C = P(ccx, ccy, r.ceiling), F = P(ccx, ccy, 0);
+  let ceil = '';
+  if (!cm.flat) {
+    const N = g.segs.length, corners = r.open ? N + 1 : N;
+    const flatPts = cm.V.slice(0, corners).map(q => P(q.x, q.y, r.ceiling));
+    flatPts.forEach(p => all.push(p));
+    ceil += `<polygon points="${flatPts.map(pt).join(' ')}" fill="#f5b81c" fill-opacity=".11" stroke="${gold}" stroke-width="${sw * 1.3}" stroke-linejoin="round"/>`;
+    for (let k = 0; k < corners; k++) {
+      const cx = k < N ? g.segs[k].x1 : g.segs[N - 1].x2, cy = k < N ? g.segs[k].y1 : g.segs[N - 1].y2, q = cm.V[k];
+      const zc = cm.z(cx + (q.x - cx) * 0.001, cy + (q.y - cy) * 0.001);
+      if (Math.hypot(cx - q.x, cy - q.y) < 1 && zc === r.ceiling) continue;
+      const a = P(cx, cy, zc), b = P(q.x, q.y, r.ceiling);
+      ceil += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${gold}" stroke-width="${sw * 1.3}"/>`;
+    }
+    // the top edges of the see-through near walls, so the ceiling outline is complete
+    walls.filter(o => !o.front).forEach(o => { ceil += `<polyline points="${o.line.map(q => pt(P(o.s.x1 + o.s.dx * q.t, o.s.y1 + o.s.dy * q.t, q.z))).join(' ')}" fill="none" stroke="${gold}" stroke-width="${sw}" stroke-dasharray="${fs * 0.3} ${fs * 0.2}"/>`; });
+  }
+  all.push(C, F);
+  // centre height: dashed line from the floor to the ceiling
+  let labels = `<line x1="${F.x}" y1="${F.y}" x2="${C.x}" y2="${C.y}" stroke="${gold}" stroke-width="${sw * 1.3}" stroke-dasharray="${fs * 0.3} ${fs * 0.2}"/><circle cx="${C.x}" cy="${C.y}" r="${fs * 0.2}" fill="${gold}"/>`;
+  const tag = (p, t, fill, color, size) => { const wdt = String(t).length * size * 0.56 + size * 0.9, hgt = size * 1.45;
+    all.push({x: p.x - wdt / 2, y: p.y - hgt / 2}, {x: p.x + wdt / 2, y: p.y + hgt / 2});
+    return `<rect x="${p.x - wdt / 2}" y="${p.y - hgt / 2}" width="${wdt}" height="${hgt}" rx="${size * 0.3}" fill="${fill}"/><text x="${p.x}" y="${p.y}" font-size="${size}" fill="${color}" text-anchor="middle" dominant-baseline="central" font-weight="700">${esc(t)}</text>`; };
+  labels += tag({x: (C.x + F.x) / 2, y: (C.y + F.y) / 2}, `Centre ${fmtU(r.ceiling, r)}`, '#ffffff', '#7a5600', fs * 0.8);
+  // far walls: tag at the top of the wall; near walls: tag on their floor line
+  walls.forEach(o => { const s = o.s, mid = o.w.length / 2, m = P(s.x1 + s.dx * mid, s.y1 + s.dy * mid, o.front ? cm.z(s.x1 + s.dx * mid + o.nx, s.y1 + s.dy * mid + o.ny) : 0);
+    labels += tag(m, `${letter(o.i)}  ${fmtU(o.h, r)}`, o.front ? '#f5b81c' : '#ffffff', ink, fs * 0.8); });
+  // fit
+  const xs = all.map(p => p.x), ys = all.map(p => p.y), pad = S * 0.05;
+  const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, W = Math.max(...xs) - Math.min(...xs) + pad * 2, H = Math.max(...ys) - Math.min(...ys) + pad * 2;
+  return `<svg ${opt.id ? `id="${opt.id}" ` : ''}xmlns="http://www.w3.org/2000/svg" viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${W.toFixed(1)} ${H.toFixed(1)}" font-family="Archivo, Arial, sans-serif" role="img" aria-label="3D view of ${esc(r.name || 'the room')}">${floor}${far}${ceil}${near}${labels}</svg>`;
+}
+/* the slope box only makes sense where the ceiling at a wall differs from the centre */
+function syncSlopeInputs(r) {
+  const set = (el, w, flatText) => { if (!el || !w) return; const same = wallH(r, w) === r.ceiling; el.disabled = same; el.placeholder = same ? flatText : 'to centre'; };
+  $$('#wallTable [data-wf="slopeIn"]').forEach(el => set(el, r.walls[+el.dataset.wi], 'flat'));
+  set($('#wallFields [data-pf="slopeIn"]'), r.walls[selWall], 'flat here');
+}
+function render3D() {
+  if (!view3d || screen !== 'room') return;
+  const r = room(); if (r) $('#view3d').innerHTML = room3DSVG(r, {id: 'svg3d'});
+  $$('#v3dBar [data-tilt]').forEach(b => b.classList.toggle('on', Number(b.dataset.tilt) === pitch3d));
+}
+function setPlanMode(mode) {
+  view3d = mode === '3d';
+  $('#planCard').classList.toggle('mode3d', view3d);
+  $$('#planMode button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  if (view3d) render3D();
+}
+(function wire3D() {
+  const box = $('#view3d'); if (!box) return;
+  $('#planMode').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) setPlanMode(b.dataset.mode); });
+  $('#v3dBar').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.turn) yaw3d += Number(b.dataset.turn);
+    if (b.dataset.tilt) pitch3d = Number(b.dataset.tilt);
+    if (b.dataset.reset != null) { yaw3d = VIEW3D_DEFAULT.yaw; pitch3d = VIEW3D_DEFAULT.pitch; }
+    render3D();
+  });
+  let drag = null, raf = 0;
+  box.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY, yaw: yaw3d, pitch: pitch3d, mouse: e.pointerType === 'mouse'}; box.setPointerCapture(e.pointerId); box.classList.add('dragging'); });
+  box.addEventListener('pointermove', e => {
+    if (!drag) return;
+    yaw3d = drag.yaw + (e.clientX - drag.x) * 0.45;
+    if (drag.mouse) pitch3d = clamp(Math.round(drag.pitch + (e.clientY - drag.y) * 0.3), 8, 80);
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; render3D(); });
+  });
+  const end = () => { drag = null; box.classList.remove('dragging'); };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+})();
 function renderReport() {
   const r = room(); if (!r) return;
   $('#report').innerHTML = reportHTML(r);
@@ -1063,11 +1247,12 @@ function renderReport() {
 function reportHTML(r) {
   const g = geom(r);
   const rs = roomSize(r);
-  let h = `<p class="note">${esc(r.site || '')}${r.site ? ' · ' : ''}Room ${fmtU(rs.x, r)} × ${fmtU(rs.y, r)} · Ceiling ${fmtU(r.ceiling, r)} · Floor: ${esc(r.floorType || '—')} · Walls: ${esc(r.wallType || '—')}${r.open ? '' : ` · Floor area ${(g.area / 1e6).toFixed(2)} m²`}</p>`;
+  let h = `<p class="note">${esc(r.site || '')}${r.site ? ' · ' : ''}Room ${fmtU(rs.x, r)} × ${fmtU(rs.y, r)} · Ceiling ${ceilingText(r)} · Floor: ${esc(r.floorType || '—')} · Walls: ${esc(r.wallType || '—')}${r.open ? '' : ` · Floor area ${(g.area / 1e6).toFixed(2)} m²`}</p>`;
   h += `<div class="svgbox" style="max-width:720px">${planSVG(r, {})}</div>`;
+  h += `<h3 style="color:#1c2430;font-size:15px;text-transform:none;letter-spacing:0;margin-top:18px">3D view</h3><div class="views3d"><div class="svgbox">${room3DSVG(r, {yaw: -35, pitch: 32})}</div><div class="svgbox">${room3DSVG(r, {yaw: 145, pitch: 32})}</div></div>`;
   r.walls.forEach((w, i) => {
     const nb = neighbours(r, i, g), nm = j => j == null ? 'open end' : 'Wall ' + letter(j);
-    h += `<div class="report-wall"><h3 style="color:#1c2430;font-size:15px;text-transform:none;letter-spacing:0">Wall ${letter(i)} — ${fmtU(w.length, r)} × ${fmtU(wallH(r, w), r)} · ${esc(w.type || r.wallType || '')}${w.note ? ' · ' + esc(w.note) : ''}</h3>`;
+    h += `<div class="report-wall"><h3 style="color:#1c2430;font-size:15px;text-transform:none;letter-spacing:0">Wall ${letter(i)} — ${fmtU(w.length, r)} × ${fmtU(wallH(r, w), r)}${slopeText(r, w) ? ' · ceiling ' + slopeText(r, w) : ''} · ${esc(w.type || r.wallType || '')}${w.note ? ' · ' + esc(w.note) : ''}</h3>`;
     h += `<div class="svgbox" style="max-width:900px">${elevSVG(r, i, {})}</div>`;
     if (w.items.length) {
       h += `<div class="rt-wrap"><table class="rt"><tr><th>Item</th><th>Status</th><th>Size</th><th>Floor →</th><th>From ${nm(nb.left)}</th><th>From ${nm(nb.right)}</th><th>New position</th><th>Notes</th></tr>`;
@@ -1167,6 +1352,7 @@ $('#v-setup').addEventListener('input', e => {
     else if (f === 'turn') { const v = parseFloat(el.value); if (!isNaN(v)) { w.turn = v; r.shape = 'custom'; } }
     else if (f === 'type') w.type = el.value;
     else if (f === 'height') { const v = parse(el.value); w.height = v && v > 0 ? v : null; }
+    else if (f === 'slopeIn') { const v = parse(el.value); w.slopeIn = v && v > 0 ? v : null; }
     touch(); renderDrawings();
   }
 });
@@ -1351,7 +1537,8 @@ $('#wallCard').addEventListener('input', e => {
   if (el.dataset.pf) {
     const f = el.dataset.pf;
     if (f === 'length') { const v = parse(el.value); if (v != null && v > 0) setLength(r, selWall, v, true); }
-    else if (f === 'height') { const v = parse(el.value); w.height = v && v > 0 ? v : null; }
+    else if (f === 'height') { const v = parse(el.value); w.height = v && v > 0 ? v : null; const s = $('#wallFields [data-pf="slopeIn"]'); if (s) { const same = wallH(r, w) === r.ceiling; s.disabled = same; s.placeholder = same ? 'flat here' : 'to centre'; } }
+    else if (f === 'slopeIn') { const v = parse(el.value); w.slopeIn = v && v > 0 ? v : null; }
     else w[f] = el.value;
     touch(); renderDrawings(); return;
   }
@@ -1514,11 +1701,11 @@ async function withBusy(btn, label, fn) {
 }
 const houseRoomsOrdered = h => h.rooms.slice().sort((a, b) => (a.created || 0) - (b.created || 0));
 function csvRows(r) {
-  const rows = [['House', 'Room', 'Wall', 'Wall length', 'Wall height', 'Wall type', 'Item', 'Label', 'Status', 'Width / diameter', 'Height', 'Depth', 'Floor to bottom/centre', 'From left wall', 'From right wall', 'New: from left wall', 'New: from right wall', 'New: from floor', 'Notes']];
+  const rows = [['House', 'Room', 'Wall', 'Wall length', 'Ceiling height at wall', 'Ceiling slope in from wall', 'Wall type', 'Item', 'Label', 'Status', 'Width / diameter', 'Height', 'Depth', 'Floor to bottom/centre', 'From left wall', 'From right wall', 'New: from left wall', 'New: from right wall', 'New: from floor', 'Notes']];
   r.walls.forEach((w, i) => {
-    if (!w.items.length) rows.push([r.houseAddress || '', r.name, letter(i), fmt(w.length, r), fmt(wallH(r, w), r), w.type || r.wallType, '', '', '', '', '', '', '', '', '', '', '', '', w.note]);
+    if (!w.items.length) rows.push([r.houseAddress || '', r.name, letter(i), fmt(w.length, r), fmt(wallH(r, w), r), w.slopeIn ? fmt(w.slopeIn, r) : '', w.type || r.wallType, '', '', '', '', '', '', '', '', '', '', '', '', w.note]);
     w.items.forEach(it => { const sd = sides(it, w), st = it.status || 'existing', t = st === 'relocate' && it.to ? targetSides(it, w) : null;
-      rows.push([r.houseAddress || '', r.name, letter(i), fmt(w.length, r), fmt(wallH(r, w), r), w.type || r.wallType, itemTitle(it), it.label, STATUS[st].replace('…', ''), isPoint(it) ? '' : fmt(it.w, r), isPoint(it) || KINDS[it.kind].cls === 'round' ? '' : fmt(it.h, r), it.depth ? fmt(it.depth, r) : '', fmt(it.floor, r), fmt(sd.left, r), fmt(sd.right, r), t ? fmt(t.left, r) : '', t ? fmt(t.right, r) : '', t ? fmt(it.to.floor, r) : '', it.note]); });
+      rows.push([r.houseAddress || '', r.name, letter(i), fmt(w.length, r), fmt(wallH(r, w), r), w.slopeIn ? fmt(w.slopeIn, r) : '', w.type || r.wallType, itemTitle(it), it.label, STATUS[st].replace('…', ''), isPoint(it) ? '' : fmt(it.w, r), isPoint(it) || KINDS[it.kind].cls === 'round' ? '' : fmt(it.h, r), it.depth ? fmt(it.depth, r) : '', fmt(it.floor, r), fmt(sd.left, r), fmt(sd.right, r), t ? fmt(t.left, r) : '', t ? fmt(t.right, r) : '', t ? fmt(it.to.floor, r) : '', it.note]); });
   });
   return rows;
 }
@@ -1583,7 +1770,7 @@ async function buildPDF(list, title) {
     y += 6; text(title || list[0].houseAddress || 'House', M, 20, 'bold'); y += 7;
     text(`Room measurements  ·  ${list.length} rooms  ·  ${new Date().toLocaleDateString()}`, M, 10, 'normal', [107, 115, 128]); y += 8;
     table([{h: 'Room', w: 50}, {h: 'Size (W × L)', w: 36}, {h: 'Ceiling', w: 24}, {h: 'Floor', w: 30}, {h: 'Walls', w: 16}, {h: 'Items', w: 16}, {h: 'Photos', w: 14}],
-      list.map(r => { const rs = roomSize(r); return [r.name || 'Room', `${fmt(rs.x, r)} × ${fmt(rs.y, r)} ${r.units}`, fmtU(r.ceiling, r), r.floorType || '—', String(r.walls.length), String(r.walls.reduce((a, w) => a + w.items.length, 0)), String((r.photos || []).length)]; }));
+      list.map(r => { const rs = roomSize(r); return [r.name || 'Room', `${fmt(rs.x, r)} × ${fmt(rs.y, r)} ${r.units}`, ceilingText(r), r.floorType || '—', String(r.walls.length), String(r.walls.reduce((a, w) => a + w.items.length, 0)), String((r.photos || []).length)]; }));
   }
   for (let ri = 0; ri < list.length; ri++) {
   const r = list[ri], u = r.units, g = geom(r), rs = roomSize(r);
@@ -1592,7 +1779,7 @@ async function buildPDF(list, title) {
   y += 4; text(r.name || 'Room', M, 18, 'bold'); y += 6;
   if (r.houseAddress) { text(r.houseAddress, M, 10, 'normal', [107, 115, 128]); y += 5; }
   text(`Measured ${new Date(r.updated || Date.now()).toLocaleDateString()}  ·  all measurements in ${u}`, M, 8.5, 'normal', [107, 115, 128]); y += 6;
-  const facts = [['Room size (W × L)', `${fmt(rs.x, r)} × ${fmt(rs.y, r)} ${u}`], ['Ceiling height', fmtU(r.ceiling, r)], ['Floor type', r.floorType || '—'], ['Wall type', r.wallType || '—'],
+  const facts = [['Room size (W × L)', `${fmt(rs.x, r)} × ${fmt(rs.y, r)} ${u}`], ['Ceiling height', ceilingText(r)], ['Floor type', r.floorType || '—'], ['Wall type', r.wallType || '—'],
     ['Floor area', r.open ? '— (open)' : (g.area / 1e6).toFixed(2) + ' m2'], ['Walls', String(r.walls.length) + (r.open ? ' (open side)' : '')]];
   const fw = CW / 3;
   facts.forEach((f, i) => { const x = M + (i % 3) * fw, yy = y + Math.floor(i / 3) * 10;
@@ -1604,9 +1791,17 @@ async function buildPDF(list, title) {
   let pw = CW, ph = pw * plan.ratio; if (ph > 150) { ph = 150; pw = ph / plan.ratio; }
   need(ph + 8); text('Floor plan', M, 11, 'bold'); y += 3;
   doc.addImage(plan.data, 'JPEG', M + (CW - pw) / 2, y, pw, ph); doc.setDrawColor(226, 229, 234); doc.rect(M, y, CW, ph); y += ph + 6;
+  // 3D: two views from opposite corners
+  { const v = [await svgToJpeg(room3DSVG(r, {yaw: -35, pitch: 32}), 1100), await svgToJpeg(room3DSVG(r, {yaw: 145, pitch: 32}), 1100)];
+    const gap = 6, cw = (CW - gap) / 2, boxH = Math.min(80, Math.max(...v.map(o => cw * o.ratio)));
+    need(boxH + 10); text('3D view', M, 11, 'bold'); y += 3;
+    v.forEach((o, j) => { let w2 = cw, h2 = cw * o.ratio; if (h2 > boxH) { h2 = boxH; w2 = h2 / o.ratio; } const x = M + j * (cw + gap);
+      doc.addImage(o.data, 'JPEG', x + (cw - w2) / 2, y + (boxH - h2) / 2, w2, h2); doc.setDrawColor(226, 229, 234); doc.rect(x, y, cw, boxH); });
+    y += boxH + 3; doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(107, 115, 128);
+    doc.text(`Ceiling ${ceilingText(r)}. Yellow tags show each wall's letter and ceiling height there.`, M, y + 2); y += 7; }
   // wall summary
   need(16); text('Walls', M, 11, 'bold'); y += 3;
-  table([{h: 'Wall', w: 18}, {h: `Length (${u})`, w: 30}, {h: `Height (${u})`, w: 30}, {h: 'Wall type', w: 34}, {h: 'Items', w: 74}],
+  table([{h: 'Wall', w: 18}, {h: `Length (${u})`, w: 30}, {h: `Ceiling ht (${u})`, w: 30}, {h: 'Wall type', w: 34}, {h: 'Items', w: 74}],
     r.walls.map((w, i) => { const cnt = {}; w.items.forEach(it => cnt[KINDS[it.kind].name] = (cnt[KINDS[it.kind].name] || 0) + 1);
       return [letter(i), fmt(w.length, r), fmt(wallH(r, w), r), w.type || r.wallType, Object.entries(cnt).map(([k, n]) => `${n} × ${k}`).join(', ') || '—']; }));
   // photos: two per row, caption under each
@@ -1638,7 +1833,7 @@ async function buildPDF(list, title) {
     need(eh + 14 + (w.items.length ? 14 : 0));
     text(`Wall ${letter(i)}`, M, 13, 'bold');
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(107, 115, 128);
-    doc.text(`${fmtU(w.length, r)} long × ${fmtU(wallH(r, w), r)} high  ·  ${w.type || r.wallType}${w.note ? '  ·  ' + w.note : ''}`, M + 22, y);
+    doc.text(`${fmtU(w.length, r)} long × ${fmtU(wallH(r, w), r)} high${slopeText(r, w) ? '  ·  ceiling ' + slopeText(r, w) : ''}  ·  ${w.type || r.wallType}${w.note ? '  ·  ' + w.note : ''}`, M + 22, y);
     y += 3;
     doc.addImage(el.data, 'JPEG', M + (CW - ew) / 2, y, ew, eh); doc.setDrawColor(226, 229, 234); doc.rect(M, y, CW, eh); y += eh + 4;
     if (w.items.length) {
